@@ -1,0 +1,22 @@
+=== Correlation with Stage (absolute, descending) ===
+  Hepatomegaly       +0.4047
+  N_Days             -0.3662
+  Status             +0.3203
+  Albumin            -0.3053
+  Platelets          -0.2472
+  Edema              +0.2432
+  Spiders            +0.2425
+  Copper             +0.2322
+  Prothrombin        +0.2065
+  Bilirubin          +0.2007
+  Age                +0.1891
+  Ascites            +0.1610
+  SGOT               +0.1435
+  Tryglicerides      +0.0998
+  Alk_Phos           +0.0378
+  Drug               +0.0191
+  Sex                +0.0172
+  Cholesterol        +0.0098
+
+=== Top 12 features (|corr| > 0.15) ===
+['Hepatomegaly', 'N_Days', 'Status', 'Albumin', 'Platelets', 'Edema', 'Spiders', 'Copper', 'Prothrombin', 'Bilirubin', 'Age', 'Ascites']

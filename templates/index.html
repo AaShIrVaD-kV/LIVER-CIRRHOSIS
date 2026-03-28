@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LiverScan AI – Cirrhosis Stage Predictor</title>
+  <meta name="description" content="AI-powered liver cirrhosis stage prediction using top correlated clinical biomarkers and machine learning." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #07090f;
+      --surface: #0e1117;
+      --card:    #131720;
+      --border:  rgba(255,255,255,0.06);
+      --accent:  #6c63ff;
+      --accent2: #a78bfa;
+      --green:   #22c55e;
+      --yellow:  #eab308;
+      --orange:  #f97316;
+      --red:     #ef4444;
+      --text:    #e8eaf0;
+      --muted:   #6b7280;
+      --radius:  14px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 20% 10%, rgba(108,99,255,0.12) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 80% at 80% 90%, rgba(167,139,250,0.08) 0%, transparent 60%);
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ── NAV ── */
+    nav {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(7,9,15,0.85);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 32px; height: 64px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .nav-logo {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 1.15rem; font-weight: 700; letter-spacing: -0.3px;
+    }
+    .nav-logo .icon {
+      width: 34px; height: 34px; border-radius: 8px;
+      background: linear-gradient(135deg,#6c63ff,#a78bfa);
+      display: flex; align-items: center; justify-content: center; font-size: 18px;
+    }
+    .nav-badge {
+      font-size: 0.68rem; font-weight: 600;
+      background: rgba(108,99,255,0.2); color: var(--accent2);
+      border: 1px solid rgba(108,99,255,0.3);
+      padding: 2px 8px; border-radius: 20px;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      position: relative; z-index: 1;
+      text-align: center; padding: 72px 24px 48px;
+    }
+    .hero-tag {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(108,99,255,0.12); border: 1px solid rgba(108,99,255,0.25);
+      color: var(--accent2); font-size: 0.78rem; font-weight: 600;
+      padding: 5px 14px; border-radius: 20px; margin-bottom: 20px; letter-spacing: 0.4px;
+    }
+    .hero h1 {
+      font-size: clamp(2rem, 5vw, 3.4rem);
+      font-weight: 800; letter-spacing: -1.5px; line-height: 1.1;
+      background: linear-gradient(135deg, #fff 40%, var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      margin-bottom: 16px;
+    }
+    .hero p {
+      font-size: 1.05rem; color: var(--muted);
+      max-width: 580px; margin: 0 auto 36px; line-height: 1.7;
+    }
+    .hero-stats {
+      display: flex; justify-content: center; gap: 40px; flex-wrap: wrap;
+    }
+    .stat { text-align: center; }
+    .stat .val { font-size: 1.6rem; font-weight: 800; color: var(--accent2); letter-spacing: -0.5px; }
+    .stat .lbl { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+
+    /* ── CORRELATION RIBBON ── */
+    .corr-ribbon {
+      position: relative; z-index: 1;
+      max-width: 1060px; margin: 0 auto 32px;
+      padding: 0 24px;
+    }
+    .corr-card {
+      background: rgba(108,99,255,0.06);
+      border: 1px solid rgba(108,99,255,0.18);
+      border-radius: 16px; padding: 20px 24px;
+    }
+    .corr-title {
+      font-size: 0.75rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 1px; color: var(--accent2); margin-bottom: 14px;
+    }
+    .corr-grid {
+      display: flex; flex-wrap: wrap; gap: 8px;
+    }
+    .corr-chip {
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+      border-radius: 8px; padding: 5px 10px;
+      font-size: 0.75rem; font-weight: 600;
+    }
+    .corr-chip .bar {
+      height: 4px; border-radius: 2px; min-width: 20px;
+    }
+    .corr-chip .val { color: var(--muted); font-weight: 500; }
+
+    /* ── LAYOUT ── */
+    .container {
+      position: relative; z-index: 1;
+      max-width: 1060px; margin: 0 auto;
+      padding: 0 24px 80px;
+    }
+
+    /* ── FORM CARD ── */
+    .form-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px; padding: 36px 40px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+    }
+    .form-card h2 {
+      font-size: 1.1rem; font-weight: 700;
+      margin-bottom: 28px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .form-card h2 .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: linear-gradient(135deg,#6c63ff,#a78bfa);
+      box-shadow: 0 0 8px #6c63ff;
+    }
+
+    .section-label {
+      font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 1.2px; color: var(--accent2);
+      margin: 28px 0 16px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-label::after {
+      content: ''; flex: 1; height: 1px;
+      background: linear-gradient(90deg, rgba(108,99,255,0.3), transparent);
+    }
+    .section-label .corr-val {
+      font-size: 0.65rem; color: var(--muted);
+      font-weight: 500; text-transform: none; letter-spacing: 0;
+    }
+
+    .grid   { display: grid; gap: 16px; }
+    .grid-2 { grid-template-columns: repeat(2, 1fr); }
+    .grid-3 { grid-template-columns: repeat(3, 1fr); }
+    .grid-4 { grid-template-columns: repeat(4, 1fr); }
+
+    @media(max-width:680px) {
+      .grid-2,.grid-3,.grid-4 { grid-template-columns: 1fr; }
+      .form-card { padding: 24px 18px; }
+    }
+    @media(max-width:900px) {
+      .grid-3,.grid-4 { grid-template-columns: repeat(2,1fr); }
+    }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label {
+      font-size: 0.78rem; font-weight: 600; color: #9ca3af; letter-spacing: 0.2px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .field label .corr-tag {
+      font-size: 0.65rem; font-weight: 700; padding: 1px 5px; border-radius: 4px;
+    }
+    .pos { background: rgba(239,68,68,0.15);  color: #f87171; }
+    .neg { background: rgba(96,165,250,0.15); color: #60a5fa; }
+
+    .field input, .field select {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 10px; color: var(--text);
+      font-size: 0.9rem; font-family: inherit;
+      padding: 10px 14px; width: 100%;
+      transition: border 0.2s, box-shadow 0.2s, background 0.2s;
+      outline: none; -webkit-appearance: none;
+    }
+    .field input:focus, .field select:focus {
+      border-color: rgba(108,99,255,0.6);
+      background: rgba(108,99,255,0.06);
+      box-shadow: 0 0 0 3px rgba(108,99,255,0.12);
+    }
+    .field select option { background: #131720; }
+    .field input::placeholder { color: var(--muted); }
+    .hint { font-size: 0.69rem; color: var(--muted); margin-top: 1px; }
+
+    /* ── SUBMIT ROW ── */
+    .submit-row {
+      margin-top: 32px;
+      display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    }
+    #submit-btn {
+      flex: 1; min-width: 200px;
+      background: linear-gradient(135deg, #6c63ff, #a78bfa);
+      border: none; border-radius: 12px;
+      color: #fff; font-size: 0.95rem; font-weight: 700;
+      padding: 14px 28px; cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s;
+      box-shadow: 0 6px 24px rgba(108,99,255,0.4);
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      font-family: inherit;
+    }
+    #submit-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 32px rgba(108,99,255,0.55); }
+    #submit-btn:active { transform: translateY(0); }
+    #submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    #reset-btn {
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+      border-radius: 12px; color: var(--muted); font-size: 0.9rem; font-weight: 600;
+      padding: 14px 22px; cursor: pointer;
+      transition: background 0.2s, color 0.2s; font-family: inherit;
+    }
+    #reset-btn:hover { background: rgba(255,255,255,0.08); color: var(--text); }
+
+    /* ── SPINNER ── */
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff; border-radius: 50%;
+      animation: spin 0.7s linear infinite; display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── RESULT PANEL ── */
+    #result-panel {
+      margin-top: 32px; border-radius: 16px;
+      overflow: hidden; display: none;
+      animation: slideUp 0.5s cubic-bezier(0.16,1,0.3,1);
+    }
+    @keyframes slideUp {
+      from { opacity:0; transform: translateY(20px); }
+      to   { opacity:1; transform: translateY(0); }
+    }
+
+    .result-header {
+      padding: 24px 28px;
+      display: flex; align-items: center; gap: 18px;
+    }
+    .stage-badge {
+      width: 68px; height: 68px; border-radius: 16px;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      font-weight: 800; font-size: 1.6rem; flex-shrink: 0;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+    }
+    .stage-badge .badge-sub { font-size: 0.55rem; font-weight: 700; letter-spacing: 0.8px; margin-top: -3px; }
+    .result-title { font-size: 1.3rem; font-weight: 800; }
+    .result-desc  { font-size: 0.88rem; margin-top: 5px; line-height: 1.6; opacity: 0.85; }
+
+    .s1 { background: rgba(34,197,94,0.18);  border: 1.5px solid rgba(34,197,94,0.4);  color: #22c55e; }
+    .s2 { background: rgba(234,179,8,0.18);  border: 1.5px solid rgba(234,179,8,0.4);  color: #eab308; }
+    .s3 { background: rgba(249,115,22,0.18); border: 1.5px solid rgba(249,115,22,0.4); color: #f97316; }
+    .s4 { background: rgba(239,68,68,0.18);  border: 1.5px solid rgba(239,68,68,0.4);  color: #ef4444; }
+
+    .result-body { padding: 0 28px 24px; }
+    .prob-label { font-size: 0.72rem; font-weight: 700; color: var(--muted); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.8px; }
+
+    .prob-bars { display: flex; flex-direction: column; gap: 10px; }
+    .prob-row  { display: flex; align-items: center; gap: 12px; }
+    .prob-name { font-size: 0.8rem; font-weight: 600; width: 58px; flex-shrink: 0; }
+    .prob-track { flex: 1; height: 8px; border-radius: 99px; background: rgba(255,255,255,0.06); overflow: hidden; }
+    .prob-fill  { height: 100%; border-radius: 99px; transition: width 0.9s cubic-bezier(0.16,1,0.3,1); width: 0%; }
+    .prob-pct   { font-size: 0.8rem; font-weight: 700; width: 44px; text-align: right; flex-shrink: 0; }
+
+    /* ── ERROR ── */
+    #error-box {
+      display: none; margin-top: 20px;
+      background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3);
+      border-radius: 12px; padding: 14px 18px;
+      color: #fca5a5; font-size: 0.875rem;
+    }
+
+    /* ── FOOTER ── */
+    footer {
+      text-align: center; color: var(--muted); font-size: 0.78rem;
+      padding: 24px; border-top: 1px solid var(--border);
+      position: relative; z-index: 1;
+    }
+    footer a { color: var(--accent2); text-decoration: none; }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">
+    <div class="icon">&#x1FAC0;</div>
+    <span>LiverScan <span style="color:var(--accent2)">AI</span></span>
+  </div>
+  <div class="nav-badge">Top-12 Feature Model</div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-tag">&#x1F52C; Correlation-Optimised · Random Forest</div>
+  <h1>Liver Cirrhosis<br>Stage Predictor</h1>
+  <p>Enter the <strong style="color:var(--accent2)">12 most correlated</strong> clinical biomarkers to get an instant AI-powered cirrhosis stage prediction.</p>
+  <div class="hero-stats">
+    <div class="stat"><div class="val">412</div><div class="lbl">Training Samples</div></div>
+    <div class="stat"><div class="val">13</div><div class="lbl">Selected Features</div></div>
+    <div class="stat"><div class="val">4</div><div class="lbl">Cirrhosis Stages</div></div>
+    <div class="stat"><div class="val">|r|&gt;0.15</div><div class="lbl">Correlation Threshold</div></div>
+  </div>
+</div>
+
+<!-- CORRELATION RIBBON -->
+<div class="corr-ribbon">
+  <div class="corr-card">
+    <div class="corr-title">Feature Correlation with Stage (Pearson r)</div>
+    <div class="corr-grid" id="corr-chips"></div>
+  </div>
+</div>
+
+<!-- MAIN FORM -->
+<div class="container">
+  <div class="form-card">
+    <h2><span class="dot"></span>Patient Clinical Inputs</h2>
+
+    <form id="predict-form" novalidate>
+
+      <!-- Clinical Signs (highest correlation group) -->
+      <div class="section-label">
+        Clinical Signs
+        <span class="corr-val">r = 0.16 – 0.40</span>
+      </div>
+      <div class="grid grid-4">
+        <div class="field">
+          <label for="hepatomegaly">
+            Hepatomegaly
+            <span class="corr-tag pos">r=+0.40</span>
+          </label>
+          <select id="hepatomegaly" name="Hepatomegaly" required>
+            <option value="" disabled selected>Select</option>
+            <option value="Y">Yes</option>
+            <option value="N">No</option>
+            <option value="Unknown">Unknown</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="ascites">
+            Ascites
+            <span class="corr-tag pos">r=+0.16</span>
+          </label>
+          <select id="ascites" name="Ascites" required>
+            <option value="" disabled selected>Select</option>
+            <option value="Y">Yes</option>
+            <option value="N">No</option>
+            <option value="Unknown">Unknown</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="spiders">
+            Spiders
+            <span class="corr-tag pos">r=+0.24</span>
+          </label>
+          <select id="spiders" name="Spiders" required>
+            <option value="" disabled selected>Select</option>
+            <option value="Y">Yes</option>
+            <option value="N">No</option>
+            <option value="Unknown">Unknown</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="edema">
+            Edema
+            <span class="corr-tag pos">r=+0.24</span>
+          </label>
+          <select id="edema" name="Edema" required>
+            <option value="" disabled selected>Select</option>
+            <option value="N">None (N)</option>
+            <option value="S">Slight (S)</option>
+            <option value="Y">Present (Y)</option>
+            <option value="Unknown">Unknown</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Patient Info -->
+      <div class="section-label">
+        Patient Information
+        <span class="corr-val">r = ±0.19 – 0.37</span>
+      </div>
+      <div class="grid grid-3">
+        <div class="field">
+          <label for="n_days">
+            Follow-up Days (N_Days)
+            <span class="corr-tag neg">r=&#x2212;0.37</span>
+          </label>
+          <input type="number" id="n_days" name="N_Days" placeholder="e.g. 1000" required />
+          <span class="hint">Number of days since registration</span>
+        </div>
+        <div class="field">
+          <label for="status">
+            Survival Status
+            <span class="corr-tag pos">r=+0.32</span>
+          </label>
+          <select id="status" name="Status" required>
+            <option value="" disabled selected>Select</option>
+            <option value="C">C – Censored</option>
+            <option value="CL">CL – Censored (liver)</option>
+            <option value="D">D – Deceased</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="age">
+            Age (days)
+            <span class="corr-tag pos">r=+0.19</span>
+          </label>
+          <input type="number" id="age" name="Age" placeholder="e.g. 14000" required />
+          <span class="hint">Patient age expressed in days</span>
+        </div>
+      </div>
+
+      <!-- Lab Biomarkers -->
+      <div class="section-label">
+        Laboratory Biomarkers
+        <span class="corr-val">r = ±0.20 – 0.31</span>
+      </div>
+      <div class="grid grid-3">
+        <div class="field">
+          <label for="albumin">
+            Albumin (g/dL)
+            <span class="corr-tag neg">r=&#x2212;0.31</span>
+          </label>
+          <input type="number" step="0.01" id="albumin" name="Albumin" placeholder="e.g. 3.5" required />
+        </div>
+        <div class="field">
+          <label for="platelets">
+            Platelets (ml/1000)
+            <span class="corr-tag neg">r=&#x2212;0.25</span>
+          </label>
+          <input type="number" step="0.1" id="platelets" name="Platelets" placeholder="e.g. 190.0" required />
+        </div>
+        <div class="field">
+          <label for="copper">
+            Copper (mcg/day)
+            <span class="corr-tag pos">r=+0.23</span>
+          </label>
+          <input type="number" step="0.1" id="copper" name="Copper" placeholder="e.g. 52.0" required />
+        </div>
+        <div class="field">
+          <label for="prothrombin">
+            Prothrombin (sec)
+            <span class="corr-tag pos">r=+0.21</span>
+          </label>
+          <input type="number" step="0.1" id="prothrombin" name="Prothrombin" placeholder="e.g. 10.6" required />
+        </div>
+        <div class="field">
+          <label for="bilirubin">
+            Bilirubin (mg/dL)
+            <span class="corr-tag pos">r=+0.20</span>
+          </label>
+          <input type="number" step="0.01" id="bilirubin" name="Bilirubin" placeholder="e.g. 1.4" required />
+        </div>
+        <div class="field">
+          <label for="sgot">
+            SGOT (U/mL)
+            <span class="corr-tag pos">r=+0.14</span>
+          </label>
+          <input type="number" step="0.1" id="sgot" name="SGOT" placeholder="e.g. 60.0" required />
+          <span class="hint">Serum glutamic-oxaloacetic transaminase</span>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="submit-row">
+        <button type="submit" id="submit-btn">
+          <span id="btn-text">Predict Stage</span>
+          <div class="spinner" id="spinner"></div>
+        </button>
+        <button type="button" id="reset-btn">Reset Form</button>
+      </div>
+    </form>
+
+    <div id="error-box"></div>
+
+    <!-- RESULT -->
+    <div id="result-panel">
+      <div class="result-header" id="result-header">
+        <div class="stage-badge" id="stage-badge">
+          <span id="badge-num">-</span>
+          <span class="badge-sub">STAGE</span>
+        </div>
+        <div>
+          <div class="result-title" id="result-title">-</div>
+          <div class="result-desc"  id="result-desc">-</div>
+        </div>
+      </div>
+      <div class="result-body">
+        <div class="prob-label">Stage Probability Distribution</div>
+        <div class="prob-bars" id="prob-bars"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  LiverScan AI &mdash; Academic Project &nbsp;|&nbsp;
+  Model: Random Forest Classifier (top-12 correlated features) &nbsp;|&nbsp;
+  Dataset: <a href="https://www.kaggle.com/datasets/fedesoriano/cirrhosis-prediction-dataset" target="_blank">Mayo Clinic Cirrhosis Dataset</a>
+</footer>
+
+<script>
+  // ── Correlation ribbon data ────────────────────────────────────────
+  const CORR_DATA = [
+    { name: 'Hepatomegaly', r: +0.4047, pos: true  },
+    { name: 'N_Days',       r: -0.3662, pos: false },
+    { name: 'Status',       r: +0.3203, pos: true  },
+    { name: 'Albumin',      r: -0.3053, pos: false },
+    { name: 'Platelets',    r: -0.2472, pos: false },
+    { name: 'Edema',        r: +0.2432, pos: true  },
+    { name: 'Spiders',      r: +0.2425, pos: true  },
+    { name: 'Copper',       r: +0.2322, pos: true  },
+    { name: 'Prothrombin',  r: +0.2065, pos: true  },
+    { name: 'Bilirubin',    r: +0.2007, pos: true  },
+    { name: 'Age',          r: +0.1891, pos: true  },
+    { name: 'Ascites',      r: +0.1610, pos: true  },
+    { name: 'SGOT',         r: +0.1435, pos: true  },
+  ];
+
+  const chips = document.getElementById('corr-chips');
+  CORR_DATA.forEach(d => {
+    const pct = Math.round(Math.abs(d.r) * 100);
+    const color = d.pos ? '#ef4444' : '#60a5fa';
+    chips.innerHTML += `
+      <div class="corr-chip">
+        <span style="font-size:0.78rem;color:#e8eaf0;font-weight:600">${d.name}</span>
+        <div class="bar" style="width:${pct * 0.6 + 14}px;background:${color}44;border:1px solid ${color}66"></div>
+        <span class="val">${d.r > 0 ? '+' : ''}${d.r.toFixed(3)}</span>
+      </div>`;
+  });
+
+  // ── Stage styling ──────────────────────────────────────────────────
+  const STAGE_CLASS  = { 1:'s1', 2:'s2', 3:'s3', 4:'s4' };
+  const STAGE_COLORS = { 1:'#22c55e', 2:'#eab308', 3:'#f97316', 4:'#ef4444' };
+  const HDR_BG       = { 1:'rgba(34,197,94,0.06)', 2:'rgba(234,179,8,0.06)',
+                         3:'rgba(249,115,22,0.06)', 4:'rgba(239,68,68,0.06)' };
+
+  const form      = document.getElementById('predict-form');
+  const submitBtn = document.getElementById('submit-btn');
+  const btnText   = document.getElementById('btn-text');
+  const spinner   = document.getElementById('spinner');
+  const errorBox  = document.getElementById('error-box');
+  const panel     = document.getElementById('result-panel');
+
+  document.getElementById('reset-btn').addEventListener('click', () => {
+    form.reset();
+    panel.style.display = 'none';
+    errorBox.style.display = 'none';
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errorBox.style.display = 'none';
+    panel.style.display = 'none';
+
+    const fd = new FormData(form);
+    const data = {};
+    fd.forEach((v, k) => { data[k] = v; });
+
+    submitBtn.disabled = true;
+    btnText.textContent = 'Analysing...';
+    spinner.style.display = 'block';
+
+    try {
+      const res  = await fetch('/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      const json = await res.json();
+      if (json.error) throw new Error(json.error);
+      renderResult(json);
+    } catch (err) {
+      errorBox.style.display = 'block';
+      errorBox.textContent = 'Error: ' + err.message;
+    } finally {
+      submitBtn.disabled = false;
+      btnText.textContent = 'Predict Stage';
+      spinner.style.display = 'none';
+    }
+  });
+
+  function renderResult(data) {
+    const s = data.stage;
+    panel.style.display = 'block';
+
+    const badge = document.getElementById('stage-badge');
+    badge.className = 'stage-badge ' + STAGE_CLASS[s];
+    document.getElementById('badge-num').textContent    = s;
+    document.getElementById('result-title').textContent = data.label;
+    document.getElementById('result-desc').textContent  = data.description;
+    document.getElementById('result-header').style.background = HDR_BG[s];
+
+    // Probability bars
+    const container = document.getElementById('prob-bars');
+    container.innerHTML = '';
+    const probs  = data.probabilities;
+    const stages = Object.keys(probs).sort((a,b) => a - b);
+
+    stages.forEach(st => {
+      const pct = probs[st];
+      const col = STAGE_COLORS[parseInt(st)];
+      const row = document.createElement('div');
+      row.className = 'prob-row';
+      row.innerHTML = `
+        <div class="prob-name" style="color:${col}">Stage ${st}</div>
+        <div class="prob-track">
+          <div class="prob-fill" id="pf-${st}" style="background:${col}"></div>
+        </div>
+        <div class="prob-pct" style="color:${col}">${pct}%</div>`;
+      container.appendChild(row);
+    });
+
+    // Animate bars
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      stages.forEach(st => {
+        const el = document.getElementById('pf-' + st);
+        if (el) el.style.width = probs[st] + '%';
+      });
+    }));
+
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+</script>
+</body>
+</html>
